@@ -1,0 +1,34 @@
+verity/
+├── pyproject.toml
+├── README.md
+├── .env.example
+├── Dockerfile
+├── docker-compose.yml          # local Postgres + pgvector (if you choose it)
+├── src/verity/
+│   ├── config.py               # models, retry cap, vector store settings
+│   ├── state.py                # graph state, input/output schemas
+│   ├── schemas.py              # structured outputs for LLM nodes
+│   ├── llm.py                  # model factory: qwen3:4b / qwen3:8b
+│   ├── prompts/                # one prompt module per LLM node
+│   ├── graph/
+│   │   ├── builder.py          # assembles StateGraph, adds checkpointer
+│   │   ├── routing.py          # conditional-edge functions (pure)
+│   │   └── nodes/              # one file per node
+│   │       ├── route_question.py   approve_web.py     web_search.py
+│   │       ├── retrieve.py         direct_answer.py   grade_docs.py
+│   │       ├── generate.py         check_hallucination.py
+│   │       └── rewrite_query.py    finalize.py        abstain.py
+│   ├── ingestion/              # loader, chunker, pipeline
+│   ├── retrieval/              # vector store wrapper
+│   ├── mcp/server.py           # FastMCP: search_documents, load_document, web_search
+│   └── api/                    # FastAPI: main, routes, deps
+├── evals/
+│   ├── datasets/golden.jsonl   # Q&A pairs + route labels
+│   ├── evaluators.py           # faithfulness, relevance, context precision, router accuracy
+│   └── run_evals.py            # LangSmith experiments (4b vs 8b, loop on/off)
+├── tests/
+│   ├── unit/                   # routers and nodes with a fake LLM
+│   └── integration/
+├── data/                       # sample documents
+├── infra/                      # AWS: ECS, S3, RDS
+└── docs/                       # architecture, diagrams

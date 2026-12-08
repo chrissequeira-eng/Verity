@@ -1,0 +1,7 @@
+.venv/
+__pycache__/
+*.egg-info/
+.env
+checkpoints.sqlite
+Data/Documents/
+.pytest_cache/
