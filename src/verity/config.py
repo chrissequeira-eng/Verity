@@ -43,6 +43,7 @@ class Settings(BaseSettings):
     # --- ingestion ---
     chunk_size: int = 1000
     chunk_overlap: int = 150
+    documents_dir: str = "Data"  # the only folder the load_document tool may read from
 
     # --- vector store (pgvector locally, RDS pgvector on AWS) ---
     pg_dsn: str = "postgresql+psycopg://Chris:verity1234@localhost:5432/verity"
