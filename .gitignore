@@ -5,3 +5,4 @@ __pycache__/
 checkpoints.sqlite
 Data/Documents/
 .pytest_cache/
+Ui/.verity_threads.json

@@ -7,6 +7,7 @@ are intentionally not duplicated here.
 """
 
 from functools import lru_cache
+from pathlib import Path
 from typing import Literal
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -44,17 +45,25 @@ class Settings(BaseSettings):
     chunk_size: int = 1000
     chunk_overlap: int = 150
     documents_dir: str = "Data"  # the only folder the load_document tool may read from
+    max_upload_mb: int = 25  # largest file /ingest accepts
 
     # --- vector store (pgvector locally, RDS pgvector on AWS) ---
     pg_dsn: str = "postgresql+psycopg://Chris:verity1234@localhost:5432/verity"
     collection_name: str = "verity_docs"
 
-    # --- persistence for human-in-the-loop interrupts ---
-    checkpoint_db_path: str = "checkpoints.sqlite"
-
     @property
     def chat_model(self) -> str:
         return MODEL_BY_PROFILE[self.model_profile]
+
+    @property
+    def pg_conninfo(self) -> str:
+        """DSN for psycopg and the checkpointer (SQLAlchemy's "+psycopg" marker removed)."""
+        return self.pg_dsn.replace("postgresql+psycopg://", "postgresql://", 1)
+
+    @property
+    def upload_path(self) -> Path:
+        """Where /ingest stores uploaded files."""
+        return Path(self.documents_dir) / "documents"
 
 
 @lru_cache

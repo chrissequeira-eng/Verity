@@ -2,6 +2,7 @@
 
 from functools import lru_cache
 
+import psycopg
 from langchain_core.documents import Document
 from langchain_postgres import PGVector
 from langsmith import traceable
@@ -41,3 +42,21 @@ def search_chunks(query: str, k: int | None = None) -> list[Document]:
         doc.metadata["distance"] = float(distance)
         docs.append(doc)
     return docs
+
+def list_sources() -> list[tuple[str, int]]:
+    """(source, chunk_count) for every ingested document, sorted by source."""
+    settings = get_settings()
+    query = """
+        SELECT e.cmetadata->>'source' AS source, count(*) AS chunks
+        FROM langchain_pg_embedding e
+        JOIN langchain_pg_collection c ON e.collection_id = c.uuid
+        WHERE c.name = %s
+        GROUP BY 1
+        ORDER BY 1
+    """
+    try:
+        with psycopg.connect(settings.pg_conninfo) as conn:
+            rows = conn.execute(query, (settings.collection_name,)).fetchall()
+    except psycopg.errors.UndefinedTable:  # nothing ingested yet
+        return []
+    return [(str(source), int(chunks)) for source, chunks in rows]

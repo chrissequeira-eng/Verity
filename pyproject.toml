@@ -15,12 +15,18 @@ dependencies = [
     "langchain-postgres>=0.0.19",
     "langchain-text-splitters>=1.2.0",
     "langgraph>=1.2.24",
+    "langgraph-checkpoint-postgres>=3.2.1",
     "pathlib>=1.0.1",
+    "psycopg-pool>=3.3.3",
     "psycopg[binary]>=3.3.9",
     "pydantic>=2.14.4",
     "pydantic-settings>=2.16.3",
     "pypdf>=7.3.0",
     "pytest>=9.2.0",
+    "python-multipart>=0.0.34",
+    "requests>=2.34.2",
+    "streamlit>=1.68.0",
+    "uvicorn>=0.54.0",
 ]
 
 [project.scripts]

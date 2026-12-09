@@ -1,64 +1,53 @@
-"""The routers are pure functions of state, so they need no model."""
+import logging
 
-import pytest
-from langchain_core.documents import Document
+from verity.Graph.Nodes._common import history, run_structured
+from verity.Prompts import REWRITE_PROMPT, REWRITE_RETRY_NOTE, describe_failure
+from verity.schemas import RewriteResult
+from verity.state import GraphState
 
-from verity.config import get_settings
-from verity.Graph import routing
-
-
-@pytest.fixture(autouse=True)
-def _settings(monkeypatch):
-    monkeypatch.setenv("VERITY_MAX_RETRIES", "2")
-    monkeypatch.setenv("VERITY_MIN_RELEVANT_CHUNKS", "1")
-    get_settings.cache_clear()
-    yield
-    get_settings.cache_clear()
+logger = logging.getLogger(__name__)
 
 
-def _doc():
-    return Document(page_content="x", metadata={"chunk_id": "a:0"})
+def _same(a: str, b: str) -> bool:
+    """Equal ignoring case and extra whitespace."""
+    return " ".join(a.lower().split()) == " ".join(b.lower().split())
 
 
-@pytest.mark.parametrize(
-    "route, expected",
-    [("docs", "retrieve"), ("web", "approve_web"), ("direct", "direct_answer"), (None, "retrieve")],
-)
-def test_route_after_router(route, expected):
-    assert routing.route_after_router({"route": route}) == expected
+def _rewrite(state: GraphState, previous: str, feedback: str) -> str:
+    result = run_structured(
+        REWRITE_PROMPT,
+        RewriteResult,
+        {
+            "question": state["question"],
+            "previous_query": previous,
+            "feedback": feedback,
+            "history": history(state),
+        },
+    )
+    return result.rewritten_query.strip()
 
 
-def test_route_after_approval():
-    assert routing.route_after_approval({"web_approved": True}) == "web_search"
-    assert routing.route_after_approval({"web_approved": False}) == "abstain"
-    assert routing.route_after_approval({}) == "abstain"
+def rewrite_query(state: GraphState) -> dict:
+    """Rewrite the search query after a failed grade or grounding check and count the retry.
 
-
-def test_grading_enough_docs_goes_to_generate():
-    assert routing.route_after_grading({"relevant_docs": [_doc()]}) == "generate"
-
-
-def test_grading_too_few_retries_then_abstains():
-    assert routing.route_after_grading({"relevant_docs": [], "retry_count": 0}) == "rewrite_query"
-    assert routing.route_after_grading({"relevant_docs": [], "retry_count": 1}) == "rewrite_query"
-    assert routing.route_after_grading({"relevant_docs": [], "retry_count": 2}) == "abstain"
-
-
-def test_check_grounded_finalizes():
-    assert routing.route_after_check({"grounded": True}) == "finalize"
-
-
-def test_check_ungrounded_retries_then_abstains():
-    assert routing.route_after_check({"grounded": False, "retry_count": 1}) == "rewrite_query"
-    assert routing.route_after_check({"grounded": False, "retry_count": 2}) == "abstain"
-    assert routing.route_after_check({"grounded": None, "retry_count": 2}) == "abstain"
-
-
-def test_generate_answerable_goes_to_check():
-    assert routing.route_after_generate({"answerable": True}) == "check_hallucination"
-
-
-def test_generate_unanswerable_retries_then_abstains():
-    assert routing.route_after_generate({"answerable": False, "retry_count": 0}) == "rewrite_query"
-    assert routing.route_after_generate({"answerable": False, "retry_count": 2}) == "abstain"
-    assert routing.route_after_generate({"answerable": None, "retry_count": 2}) == "abstain"
+    If the model hands back the previous query, ask once more with a stronger instruction.
+    """
+    previous = state.get("rewritten_query") or state["question"]
+    feedback = describe_failure(
+        state.get("unsupported_claims", []),
+        len(state.get("relevant_docs", [])),
+        state.get("answerable"),
+    )
+    try:
+        rewritten = _rewrite(state, previous, feedback)
+        if not rewritten or _same(rewritten, previous):
+            logger.info("rewrite_query repeated the previous query; asking again")
+            rewritten = _rewrite(state, previous, f"{feedback} {REWRITE_RETRY_NOTE}")
+        if not rewritten:
+            rewritten = previous
+        elif _same(rewritten, previous):
+            logger.warning("rewrite_query still repeated the previous query: %r", previous)
+    except Exception:
+        logger.warning("rewrite_query failed; reusing the previous query", exc_info=True)
+        rewritten = previous
+    return {"rewritten_query": rewritten, "retry_count": state.get("retry_count", 0) + 1}
