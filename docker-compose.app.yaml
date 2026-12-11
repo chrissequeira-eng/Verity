@@ -1,0 +1,41 @@
+# Runs the whole stack in containers. Use it together with docker-compose.yml:
+#
+#   docker compose -f docker-compose.yml -f docker-compose.app.yml up --build
+#
+# Needs POSTGRES_USER, POSTGRES_PASSWORD and POSTGRES_DB in .env, with the same
+# values as in docker-compose.yml (URL-encode special characters in the password).
+# Ollama keeps running on the host; the containers reach it through host.docker.internal.
+
+services:
+  db:
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  api:
+    build: .
+    env_file: .env
+    environment:
+      # These two override whatever .env says, because inside Docker the hosts are different.
+      VERITY_PG_DSN: postgresql+psycopg://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}
+      VERITY_OLLAMA_BASE_URL: http://host.docker.internal:11434
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./data/documents:/app/data/documents
+    depends_on:
+      db:
+        condition: service_healthy
+
+  ui:
+    build: ./Ui
+    environment:
+      VERITY_API_URL: http://api:8000
+    ports:
+      - "8501:8501"
+    depends_on:
+      - api

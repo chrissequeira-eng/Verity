@@ -7,7 +7,7 @@ Run from the repo root (the API must be running):
 
 import requests
 import streamlit as st
-
+import os
 from api_client import ApiError, VerityClient
 from threads_store import load_threads, remove_thread, upsert_thread
 
@@ -163,7 +163,7 @@ def run_events(events, title: str | None) -> None:
 # ------------------------------------------------------------------ sidebar
 with st.sidebar:
     st.title("🔎 Verity")
-    api_url = st.text_input("API URL", value="http://localhost:8000", key="api_url")
+    api_url = st.text_input("API URL", value=os.getenv("VERITY_API_URL", "http://localhost:8000"), key="api_url")
     client = VerityClient(api_url)
     st.caption(f"[Interactive API docs]({client.base_url}/docs)")
 

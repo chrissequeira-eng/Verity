@@ -1,0 +1,15 @@
+.venv
+.git
+__pycache__
+*.pyc
+*.egg-info
+.pytest_cache
+.env
+.env.*
+!.env.example
+checkpoints.sqlite
+data/documents
+Data/documents
+Ui
+ui
+tests
